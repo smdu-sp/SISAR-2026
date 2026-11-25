@@ -359,6 +359,9 @@ model Reuniao_Processo {
   id                       String    @id @default(uuid())
   inicial_id               Int
   instancia                Int       @default(1)
+  // Ordem da reunião dentro da instância (1ª, 2ª... até 4ª). A reunião
+  // "atual" da instância é a de maior ordem.
+  ordem                    Int       @default(1)
   inicial                  Inicial   @relation(fields: [inicial_id], references: [id])
   data_reuniao             DateTime  @db.Date
   data_processo            DateTime  @db.Date
@@ -371,7 +374,7 @@ model Reuniao_Processo {
   criado_em   DateTime @default(now())
   alterado_em DateTime @default(now()) @updatedAt
 
-  @@unique([inicial_id, instancia])
+  @@unique([inicial_id, instancia, ordem])
   @@map("reuniao_processos")
 }
 

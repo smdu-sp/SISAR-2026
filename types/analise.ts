@@ -18,6 +18,8 @@ export interface IReuniaoProcesso {
 	id: string;
 	inicial_id: number;
 	instancia: number;
+	/** Ordem da reunião dentro da instância (1ª a 4ª). */
+	ordem: number;
 	data_reuniao: string | Date;
 	data_processo: string | Date;
 	nova_data_reuniao?: string | Date | null;
@@ -67,6 +69,9 @@ export interface IContextoAnalise {
 	comunique_ses: IComuniqueSe[];
 	reunioes: IReuniaoProcesso[];
 	pode_registrar_pre_reuniao: boolean;
+	/** Pode registrar a próxima reunião (2ª a 4ª) da instância atual. */
+	pode_nova_reuniao: boolean;
+	max_reunioes_instancia: number;
 	pode_decidir: boolean;
 	pode_comunique_se: boolean;
 	pode_registrar_resposta_comunique: boolean;

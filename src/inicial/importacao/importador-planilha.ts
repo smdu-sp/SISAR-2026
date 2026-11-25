@@ -2,6 +2,7 @@ import { ForbiddenException } from '../../http/errors';
 import { Prisma } from '@prisma/client';
 import * as ExcelJS from 'exceljs';
 import { PrismaService } from '../../config/prisma';
+import { MAX_REUNIOES_INSTANCIA } from '../../analise/analise.constants';
 import {
   DetalheLinhaImportacaoDTO,
   ImportarInicialResponseDTO,
@@ -277,6 +278,31 @@ export class ImportadorPlanilha {
       }
     }
     return map;
+  }
+
+  /**
+   * Separa um bloco de instância da aba Reunioes em reuniões, pelo sufixo da
+   * coluna (`data_reuniao_2` = 2ª reunião). Colunas sem sufixo = 1ª reunião
+   * (modelo antigo); se as duas existirem, a com sufixo prevalece.
+   */
+  private reunioesDoBloco(bloco: Linha): { ordem: number; campos: Linha }[] {
+    const porOrdem = new Map<number, Linha>();
+    for (const [chave, valor] of Object.entries(bloco)) {
+      if (chave === 'instancia') continue;
+      const m = /^(.+)_(\d+)$/.exec(chave);
+      const ordem = m ? Number(m[2]) : 1;
+      const campo = m ? m[1] : chave;
+      if (m && valor && (ordem < 1 || ordem > MAX_REUNIOES_INSTANCIA))
+        throw new Error(
+          `Reunião: coluna "${chave}" fora do limite de ${MAX_REUNIOES_INSTANCIA} reuniões por instância.`,
+        );
+      const campos = porOrdem.get(ordem) ?? {};
+      if (m || !campos[campo]) campos[campo] = valor;
+      porOrdem.set(ordem, campos);
+    }
+    return [...porOrdem.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([ordem, campos]) => ({ ordem, campos }));
   }
 
   /** Lê a aba SQLs no formato "um SQL por coluna"; agrupa por SEI. */
@@ -663,29 +689,46 @@ export class ImportadorPlanilha {
         analise_svma: this.data(d['analise_svma']),
       })));
 
-    // ---- Reuniões (N blocos) ----
-    const reunioes = dedupInst((ctx.reunioes.get(sei) ?? [])
-      .filter((r) =>
-        (r['data_reuniao'] ?? '').trim() ||
-        (r['numero_reuniao'] ?? '').trim() ||
-        (r['parecer_grupo'] ?? '').trim(),
+    // ---- Reuniões (N blocos de instância × até 4 reuniões cada) ----
+    // Cada bloco (instância) traz as colunas de cada reunião com sufixo da
+    // ordem: data_reuniao_1, data_reuniao_2... Colunas sem sufixo (modelo
+    // antigo) valem como a 1ª reunião.
+    const vistasReuniao = new Set<string>();
+    const reunioes = (ctx.reunioes.get(sei) ?? [])
+      .flatMap((bloco) => {
+        const instancia = this.int(bloco['instancia']) ?? 1;
+        return this.reunioesDoBloco(bloco).map((r) => ({ ...r, instancia }));
+      })
+      .filter(({ campos: c }) =>
+        (c['data_reuniao'] ?? '').trim() ||
+        (c['numero_reuniao'] ?? '').trim() ||
+        (c['parecer_grupo'] ?? '').trim(),
       )
-      .map((r) => {
-        const data_reuniao = this.data(r['data_reuniao']);
-        const data_processo = this.data(r['data_processo']);
+      .map(({ campos: c, instancia, ordem }) => {
+        const rotulo = `Reunião (${instancia}ª instância, ${ordem}ª reunião)`;
+        const data_reuniao = this.data(c['data_reuniao']);
+        const data_processo = this.data(c['data_processo']);
         if (!data_reuniao || !data_processo)
-          throw new Error('Reunião: "data_reuniao" e "data_processo" são obrigatórias.');
+          throw new Error(`${rotulo}: "data_reuniao" e "data_processo" são obrigatórias.`);
         return {
-          instancia: this.int(r['instancia']) ?? 1,
+          instancia,
+          ordem,
           data_reuniao,
           data_processo,
-          nova_data_reuniao: this.data(r['nova_data_reuniao']),
-          justificativa_remarcacao: r['justificativa_remarcacao']?.trim() || null,
-          numero_reuniao: r['numero_reuniao']?.trim() || null,
-          parecer_grupo: r['parecer_grupo']?.trim() || null,
-          data_publicacao: this.data(r['data_publicacao']),
+          nova_data_reuniao: this.data(c['nova_data_reuniao']),
+          justificativa_remarcacao: c['justificativa_remarcacao']?.trim() || null,
+          numero_reuniao: c['numero_reuniao']?.trim() || null,
+          parecer_grupo: c['parecer_grupo']?.trim() || null,
+          data_publicacao: this.data(c['data_publicacao']),
         };
-      }));
+      })
+      // Mantém só a 1ª ocorrência de cada (instância, ordem) — evita violar o unique.
+      .filter((r) => {
+        const chave = `${r.instancia}-${r.ordem}`;
+        if (vistasReuniao.has(chave)) return false;
+        vistasReuniao.add(chave);
+        return true;
+      });
 
     // ---- Comunique-se (N) ----
     const comuniques = (ctx.comuniques.get(sei) ?? []).map((c) => {

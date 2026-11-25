@@ -19,3 +19,6 @@ export const MAX_INSTANCIA_ANALISE = 3;
 export const MotivoSuspensao = {
   COMUNIQUE_SE: 1,
 } as const;
+
+/** Reuniões GRAPROEM por instância (normalmente 2; 3 ou 4 em casos pontuais). */
+export const MAX_REUNIOES_INSTANCIA = 4;

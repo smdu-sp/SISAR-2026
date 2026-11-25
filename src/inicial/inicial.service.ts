@@ -523,7 +523,7 @@ export class InicialService {
 
     const reuniao = await this.prisma.reuniao_Processo.upsert({
       where: {
-        inicial_id_instancia: { inicial_id: inicial.id, instancia: 1 },
+        inicial_id_instancia_ordem: { inicial_id: inicial.id, instancia: 1, ordem: 1 },
       },
       create: {
         data_reuniao,

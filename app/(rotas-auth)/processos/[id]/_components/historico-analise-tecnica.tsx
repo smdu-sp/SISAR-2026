@@ -63,8 +63,11 @@ function decisaoDaInstancia(
 	);
 }
 
-function reuniaoDaInstancia(reunioes: IReuniaoProcesso[], instancia: number) {
-	return reunioes.find((r) => r.instancia === instancia);
+/** Reuniões da instância em ordem (1ª, 2ª...). */
+function reunioesDaInstancia(reunioes: IReuniaoProcesso[], instancia: number) {
+	return reunioes
+		.filter((r) => r.instancia === instancia)
+		.sort((a, b) => (a.ordem ?? 1) - (b.ordem ?? 1));
 }
 
 function comuniqueDaInstancia(comuniqueSes: IComuniqueSe[], instancia: number) {
@@ -143,8 +146,8 @@ export default function HistoricoAnaliseTecnica({
 					</CardHeader>
 					<CardContent className='space-y-4 text-sm'>
 						<SecaoDecisao decisao={decisaoDaInstancia(ctx.decisoes, inst)} />
-						{(ctx.graproem || reuniaoDaInstancia(ctx.reunioes, inst)) && (
-							<SecaoGraproem reuniao={reuniaoDaInstancia(ctx.reunioes, inst)} />
+						{(ctx.graproem || reunioesDaInstancia(ctx.reunioes, inst).length > 0) && (
+							<SecaoGraproem reunioes={reunioesDaInstancia(ctx.reunioes, inst)} />
 						)}
 						<SecaoComuniqueSe
 							itens={comuniqueDaInstancia(ctx.comunique_ses, inst)}
@@ -215,8 +218,8 @@ function SecaoDecisao({ decisao }: { decisao?: IDecisaoProcesso }) {
 	);
 }
 
-function SecaoGraproem({ reuniao }: { reuniao?: IReuniaoProcesso }) {
-	if (!reuniao) {
+function SecaoGraproem({ reunioes }: { reunioes: IReuniaoProcesso[] }) {
+	if (reunioes.length === 0) {
 		return (
 			<div>
 				<p className='font-medium mb-1'>Reunião GRAPROEM</p>
@@ -226,8 +229,32 @@ function SecaoGraproem({ reuniao }: { reuniao?: IReuniaoProcesso }) {
 	}
 
 	return (
+		<div className='space-y-2'>
+			{reunioes.map((r) => (
+				<CartaoReuniao
+					key={r.id}
+					reuniao={r}
+					titulo={
+						reunioes.length > 1
+							? `Reunião GRAPROEM — ${r.ordem ?? 1}ª reunião`
+							: 'Reunião GRAPROEM'
+					}
+				/>
+			))}
+		</div>
+	);
+}
+
+function CartaoReuniao({
+	reuniao,
+	titulo,
+}: {
+	reuniao: IReuniaoProcesso;
+	titulo: string;
+}) {
+	return (
 		<div className='rounded-md border p-3 space-y-2'>
-			<p className='font-medium'>Reunião GRAPROEM</p>
+			<p className='font-medium'>{titulo}</p>
 			<p>
 				<span className='text-muted-foreground'>Data da reunião: </span>
 				{formatarDataBr(reuniao.data_reuniao)}
