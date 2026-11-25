@@ -1,4 +1,4 @@
-export { buscarTudo, buscarPorId } from './query-functions';
+export { buscarTudo, buscarPorId, contarFases } from './query-functions';
 export { verificaSei } from './server-functions/verifica-sei';
 export { atualizar } from './server-functions/atualizar';
 export type { IUpdateProcesso } from './server-functions/atualizar';

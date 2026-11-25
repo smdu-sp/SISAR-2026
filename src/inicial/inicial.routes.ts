@@ -42,9 +42,16 @@ export const rotasInicial = controller('inicial', [
 			const limite = ctx.query('limite');
 			const busca = ctx.query('busca');
 			const status = ctx.query('status');
-			return container().inicial.buscarTudo(+pagina, +limite, busca, +status);
+			const fase = ctx.query('fase');
+			return container().inicial.buscarTudo(+pagina, +limite, busca, +status, fase);
 		},
 		{ recursos: ['painel_inicial', 'processos'], status: 200 },
+	),
+	// contagem de processos por fase/etapa (menu lateral)
+	rota.get(
+		'contagem-fases',
+		() => container().inicial.contarFases(),
+		{ recursos: ['processos'], status: 200 },
 	),
 	// buscarTudoEmAnalise
 	rota.get(

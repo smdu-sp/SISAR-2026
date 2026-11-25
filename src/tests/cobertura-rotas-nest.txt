@@ -54,6 +54,7 @@
 {/inicial/buscar-tudo, GET}
 {/inicial/buscar-tudo-analise, GET}
 {/inicial/buscar/:mes/:ano, GET}
+{/inicial/contagem-fases, GET}
 {/inicial/criar, POST}
 {/inicial/importar, POST}
 {/inicial/remove-sql/:inicial_id/:sql, DELETE}

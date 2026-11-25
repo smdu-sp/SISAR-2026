@@ -43,7 +43,7 @@ async function ProcessosConteudo({
 	searchParams: { [key: string]: string | string[] | undefined };
 }) {
 	let { pagina = 1, limite = 10, total = 0 } = searchParams;
-	const { busca = '', status = '-1' } = searchParams;
+	const { busca = '', status = '-1', fase = '' } = searchParams;
 	let dados: IProcesso[] = [];
 
 	const session = await auth();
@@ -54,6 +54,7 @@ async function ProcessosConteudo({
 			+limite,
 			busca as string,
 			status as string,
+			fase as string,
 		);
 
 		if (response.ok && response.data) {

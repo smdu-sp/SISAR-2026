@@ -2,6 +2,8 @@
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { tituloFase } from '@/lib/fases-processo';
+import { X } from 'lucide-react';
 
 const TABS = [
 	{ label: 'Todos', value: '-1' },
@@ -16,11 +18,14 @@ export function FaseTabs({ total }: { total?: number }) {
 	const router = useRouter();
 	const pathname = usePathname();
 
-	const current = searchParams.get('status') ?? '-1';
+	const fase = tituloFase(searchParams.get('fase'));
+	// Com uma fase do menu lateral ativa, nenhuma aba de status fica marcada.
+	const current = fase ? null : (searchParams.get('status') ?? '-1');
 
 	function navigate(status: string) {
 		const params = new URLSearchParams(searchParams.toString());
 		params.set('status', status);
+		params.delete('fase');
 		params.set('pagina', '1');
 		router.push(`${pathname}?${params.toString()}`);
 	}
@@ -42,6 +47,16 @@ export function FaseTabs({ total }: { total?: number }) {
 						{tab.label}
 					</button>
 				))}
+				{fase && (
+					<button
+						onClick={() => navigate('-1')}
+						title='Limpar filtro de fase'
+						className='inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground shadow-sm'
+					>
+						Fase: {fase}
+						<X className='h-3 w-3' />
+					</button>
+				)}
 			</div>
 			{total != null && (
 				<span className='text-xs text-muted-foreground font-medium shrink-0'>
