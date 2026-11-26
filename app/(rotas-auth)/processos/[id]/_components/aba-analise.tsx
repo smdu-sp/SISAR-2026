@@ -45,7 +45,7 @@ function formatarDataBr(valor?: string | Date | null) {
 	if (!valor) return '—';
 	const d = new Date(valor);
 	if (Number.isNaN(d.getTime())) return '—';
-	return d.toLocaleDateString('pt-BR');
+	return d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 }
 
 export default function AbaAnalise({ processo }: { processo: IProcesso }) {
@@ -63,6 +63,8 @@ export default function AbaAnalise({ processo }: { processo: IProcesso }) {
 	const [dataRespostaCs, setDataRespostaCs] = useState(hoje());
 	const [obsDecisao, setObsDecisao] = useState('');
 	const [parecerTecnico, setParecerTecnico] = useState('');
+	// true = formulário cadastra a próxima reunião da instância (2ª a 4ª).
+	const [novaReuniao, setNovaReuniao] = useState(false);
 
 	const recarregar = useCallback(async () => {
 		setCarregando(true);
@@ -70,6 +72,7 @@ export default function AbaAnalise({ processo }: { processo: IProcesso }) {
 		if (res.ok && res.data) {
 			const c = res.data as IContextoAnalise;
 			setCtx(c);
+			setNovaReuniao(false);
 			if (c.reuniao_atual) {
 				setDataReuniao(dataParaInput(c.reuniao_atual.data_reuniao) || hoje());
 				setDataProcesso(
@@ -124,6 +127,10 @@ export default function AbaAnalise({ processo }: { processo: IProcesso }) {
 
 	const graproem = ctx.graproem;
 	const instancia = ctx.etapa_analise;
+	const ordemReuniao = (ctx.reuniao_atual?.ordem ?? 1) + (novaReuniao ? 1 : 0);
+	const reunioesAnteriores = ctx.reunioes.filter(
+		(r) => r.id !== ctx.reuniao_atual?.id,
+	);
 	const somenteConsulta =
 		processo.status === 3 ||
 		(processo.status === 4 && ctx.indeferimento_definitivo);
@@ -163,15 +170,25 @@ export default function AbaAnalise({ processo }: { processo: IProcesso }) {
 				nova_data_reuniao: novaDataReuniao.trim() || undefined,
 				justificativa_remarcacao:
 					justificativaRemarcacao.trim() || undefined,
+				nova_reuniao: novaReuniao || undefined,
 			});
 			if (res.ok) {
-				toast.success('Pré-reunião registrada');
+				toast.success(novaReuniao ? 'Nova reunião registrada' : 'Pré-reunião registrada');
 				await recarregar();
 				router.refresh();
 			} else {
 				toast.error(res.error ?? 'Erro ao salvar pré-reunião');
 			}
 		});
+	}
+
+	function iniciarNovaReuniao() {
+		setNovaReuniao(true);
+		setDataReuniao(hoje());
+		setDataProcesso(hoje());
+		setNumeroReuniao('');
+		setNovaDataReuniao('');
+		setJustificativaRemarcacao('');
 	}
 
 	function enviarComuniqueSe() {
@@ -297,7 +314,7 @@ export default function AbaAnalise({ processo }: { processo: IProcesso }) {
 				<Card>
 					<CardHeader>
 						<CardTitle className='text-base'>
-							Reunião GRAPROEM ({instancia}ª instância)
+							Reunião GRAPROEM ({instancia}ª instância — {ordemReuniao}ª reunião)
 						</CardTitle>
 					</CardHeader>
 					<CardContent className='space-y-4'>
@@ -359,29 +376,54 @@ export default function AbaAnalise({ processo }: { processo: IProcesso }) {
 								placeholder='Obrigatória se informar nova data da reunião'
 							/>
 						</div>
-						<Button
-							onClick={salvarPreReuniao}
-							disabled={
-								!ctx.pode_registrar_pre_reuniao || isPending
-							}>
-							Salvar dados da reunião
-						</Button>
+						<div className='flex flex-wrap gap-2'>
+							<Button
+								onClick={salvarPreReuniao}
+								disabled={
+									!ctx.pode_registrar_pre_reuniao || isPending
+								}>
+								{novaReuniao
+									? `Salvar ${ordemReuniao}ª reunião`
+									: 'Salvar dados da reunião'}
+							</Button>
+							{novaReuniao ? (
+								<Button
+									variant='outline'
+									onClick={() => recarregar()}
+									disabled={isPending}>
+									Cancelar
+								</Button>
+							) : (
+								ctx.pode_nova_reuniao && (
+									<Button
+										variant='outline'
+										onClick={iniciarNovaReuniao}
+										disabled={isPending}>
+										Registrar nova reunião
+									</Button>
+								)
+							)}
+						</div>
+						{!novaReuniao &&
+							ctx.pode_registrar_pre_reuniao &&
+							!ctx.pode_nova_reuniao &&
+							(ctx.reuniao_atual?.ordem ?? 0) < ctx.max_reunioes_instancia && (
+								<p className='text-xs text-muted-foreground'>
+									Para registrar outra reunião nesta instância, salve antes a
+									data e o número da reunião atual.
+								</p>
+							)}
 
-						{ctx.reunioes.length > 1 && (
+						{reunioesAnteriores.length > 0 && (
 							<div className='border-t pt-4 space-y-2'>
 								<p className='text-sm font-medium'>
-									Outras instâncias (consulta)
+									Reuniões anteriores (consulta)
 								</p>
 								<ul className='text-sm space-y-2'>
-									{ctx.reunioes
-										.filter((r) => r.instancia !== instancia)
-										.map((r) => (
+									{reunioesAnteriores.map((r) => (
 											<li key={r.id} className='rounded-md border p-2'>
-												<p>
-													<span className='text-muted-foreground'>
-														Instância:{' '}
-													</span>
-													{r.instancia}
+												<p className='font-medium'>
+													{r.instancia}ª instância — {r.ordem ?? 1}ª reunião
 												</p>
 												<p>
 													Reunião: {formatarDataBr(r.data_reuniao)}
@@ -519,9 +561,9 @@ export default function AbaAnalise({ processo }: { processo: IProcesso }) {
 							{ctx.comunique_ses.map((c) => (
 								<li key={c.id} className='border rounded-md p-2'>
 									Instância {c.etapa} — publicado em{' '}
-									{new Date(c.data).toLocaleDateString('pt-BR')}
+									{new Date(c.data).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
 									{c.data_resposta
-										? ` — resposta em ${new Date(c.data_resposta).toLocaleDateString('pt-BR')}`
+										? ` — resposta em ${new Date(c.data_resposta).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`
 										: ' — aguardando resposta'}
 								</li>
 							))}

@@ -2,7 +2,8 @@ import { ForbiddenException } from '../http/errors';
 import { CreateInicialDto, CreateInterfacesDto } from './dto/create-inicial.dto';
 import { UpdateInicialDto } from './dto/update-inicial.dto';
 import { PrismaService } from '../config/prisma';
-import { Inicial, Inicial_Sqls, Reuniao_Processo } from '@prisma/client';
+import { Inicial, Inicial_Sqls, Prisma, Reuniao_Processo } from '@prisma/client';
+import { FASES_PROCESSO, FaseProcesso, whereFase } from './fases-processo';
 import { calcularDatasReuniaoGraproem } from '../common/calcular-datas-reuniao-graproem';
 import { AppService } from '../app.service';
 import { IniciaisPaginado, InicialResponseDTO } from './dto/inicial-response.dto';
@@ -361,19 +362,24 @@ export class InicialService {
     pagina: number = 1,
     limite: number = 10,
     busca?: string,
-    status: number = 0
+    status: number = 0,
+    fase?: string,
   ): Promise<IniciaisPaginado> {
     [pagina, limite] = this.app.verificaPagina(pagina, limite);
-    const searchParams = {
-      ...(busca ? 
+    // `fase` (menu lateral) tem precedência sobre o filtro simples de `status`.
+    const filtroFase = whereFase(fase);
+    const searchParams: Prisma.InicialWhereInput = {
+      ...(busca ?
         { OR: [
             { sei: { contains: busca } },
             { requerimento: { contains: busca } },
             { aprova_digital: { contains: busca } },
             { processo_fisico: { contains: busca } }
-        ] } : 
+        ] } :
         {}),
-        status: status === -1 ? undefined : status
+      ...(filtroFase ?? {
+        status: status === -1 || Number.isNaN(status) ? undefined : status,
+      }),
     };
     const total = await this.prisma.inicial.count({where: searchParams });
     if (total == 0) return { total: 0, pagina: 0, limite: 0, data: [] };
@@ -406,6 +412,18 @@ export class InicialService {
       limite: +limite,
       data: iniciais,
     };
+  }
+
+  /** Quantidade de processos em cada fase/etapa (menu lateral). */
+  async contarFases(): Promise<Record<FaseProcesso, number>> {
+    const chaves = Object.keys(FASES_PROCESSO) as FaseProcesso[];
+    const totais = await Promise.all(
+      chaves.map((fase) => this.prisma.inicial.count({ where: FASES_PROCESSO[fase] })),
+    );
+    return Object.fromEntries(chaves.map((fase, i) => [fase, totais[i]])) as Record<
+      FaseProcesso,
+      number
+    >;
   }
 
   async buscarTudoEmAnalise(pagina: number = 1, limite: number = 10): Promise<IniciaisPaginado> {
@@ -505,7 +523,7 @@ export class InicialService {
 
     const reuniao = await this.prisma.reuniao_Processo.upsert({
       where: {
-        inicial_id_instancia: { inicial_id: inicial.id, instancia: 1 },
+        inicial_id_instancia_ordem: { inicial_id: inicial.id, instancia: 1, ordem: 1 },
       },
       create: {
         data_reuniao,

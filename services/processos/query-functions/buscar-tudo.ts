@@ -8,6 +8,7 @@ export async function buscarTudo(
   limite: number = 10,
   busca: string = "",
   status: string = "-1",
+  fase: string = "",
 ): Promise<IRespostaProcessos> {
   const baseURL = process.env.NEXT_PUBLIC_API_URL;
   const buscaLimpa = busca.replace(/[-./]/g, "");
@@ -18,7 +19,7 @@ export async function buscarTudo(
 
   try {
     const response = await fetch(
-      `${baseURL}inicial/buscar-tudo?pagina=${pagina}&limite=${limite}&busca=${encodeURIComponent(buscaLimpa)}&status=${status}`,
+      `${baseURL}inicial/buscar-tudo?pagina=${pagina}&limite=${limite}&busca=${encodeURIComponent(buscaLimpa)}&status=${status}${fase ? `&fase=${encodeURIComponent(fase)}` : ""}`,
       {
         method: "GET",
         headers: {

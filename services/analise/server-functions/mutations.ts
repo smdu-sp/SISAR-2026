@@ -60,6 +60,8 @@ export type IRegistrarPreReuniaoPayload = {
 	parecer_grupo?: string;
 	nova_data_reuniao?: string;
 	justificativa_remarcacao?: string;
+	/** true = registra a próxima reunião da instância em vez de editar a atual. */
+	nova_reuniao?: boolean;
 };
 
 export async function registrarPreReuniao(

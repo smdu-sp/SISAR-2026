@@ -65,8 +65,8 @@ export class RelatorioComplementarService {
     const porAno = new Map<number, Record<string, any>>();
 
     for (const processo of processos) {
-      const ano = processo.data_protocolo.getFullYear();
-      const mes = MESES[processo.data_protocolo.getMonth()];
+      const ano = processo.data_protocolo.getUTCFullYear();
+      const mes = MESES[processo.data_protocolo.getUTCMonth()];
 
       if (!porAno.has(ano)) {
         porAno.set(ano, this.criarGrupoGabineteAno(ano));
@@ -259,6 +259,7 @@ export class RelatorioComplementarService {
   }
 
   private formatarData(data: Date): string {
+    // Período montado em horário local (ver parseData) — formatar no local.
     return data.toLocaleDateString('pt-BR');
   }
 }

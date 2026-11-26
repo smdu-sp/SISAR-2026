@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '../http/errors';
 import { PrismaService } from '../config/prisma';
 import {
   MAX_INSTANCIA_ANALISE,
+  MAX_REUNIOES_INSTANCIA,
   MotivoSuspensao,
   ParecerDecisao,
   SubstatusAnalise,
@@ -34,7 +35,7 @@ export class AnaliseService {
         alvara_tipo: true,
         decisoes: { orderBy: { instancia: 'asc' } },
         comunique_ses: { orderBy: { criado_em: 'desc' } },
-        reunioes: { orderBy: { instancia: 'asc' } },
+        reunioes: { orderBy: [{ instancia: 'asc' }, { ordem: 'asc' }] },
         suspensoes_prazo: {
           where: { final: null },
           orderBy: { criado_em: 'desc' },
@@ -97,13 +98,15 @@ export class AnaliseService {
       instancia,
     );
 
+    // A data calculada é sempre a da 1ª reunião da instância.
     await this.prisma.reuniao_Processo.upsert({
       where: {
-        inicial_id_instancia: { inicial_id: inicialId, instancia },
+        inicial_id_instancia_ordem: { inicial_id: inicialId, instancia, ordem: 1 },
       },
       create: {
         inicial_id: inicialId,
         instancia,
+        ordem: 1,
         data_reuniao,
         data_processo,
       },
@@ -112,6 +115,16 @@ export class AnaliseService {
         data_processo,
       },
     });
+  }
+
+  /** Reunião atual da instância = a de maior ordem (null se não houver). */
+  private reuniaoDaInstancia<T extends { instancia: number; ordem: number }>(
+    reunioes: T[],
+    instancia: number,
+  ): T | null {
+    return reunioes
+      .filter((r) => r.instancia === instancia)
+      .reduce<T | null>((atual, r) => (!atual || r.ordem > atual.ordem ? r : atual), null);
   }
 
   private reuniaoCompleta(
@@ -139,7 +152,7 @@ export class AnaliseService {
         },
         decisoes: { orderBy: { instancia: 'asc' } },
         comunique_ses: { orderBy: { criado_em: 'desc' } },
-        reunioes: { orderBy: { instancia: 'asc' } },
+        reunioes: { orderBy: [{ instancia: 'asc' }, { ordem: 'asc' }] },
         suspensoes_prazo: {
           where: { final: null },
           orderBy: { criado_em: 'desc' },
@@ -153,7 +166,7 @@ export class AnaliseService {
     const substatus = inicial.substatus_analise ?? 0;
     const graproem = inicial.tipo_processo === 2;
     const reuniaoAtual =
-      inicial.reunioes.find((r) => r.instancia === instancia) ?? null;
+      this.reuniaoDaInstancia(inicial.reunioes, instancia);
     const comuniqueAberto =
       inicial.comunique_ses.find((c) => !c.data_resposta && c.etapa === instancia) ??
       null;
@@ -165,6 +178,10 @@ export class AnaliseService {
       substatus !== SubstatusAnalise.AGUARDANDO_RECURSO &&
       (substatus !== SubstatusAnalise.PRE_REUNIAO_GRAPROEM || preReuniaoOk) &&
       preReuniaoOk;
+    const podeRegistrarReuniao =
+      graproem &&
+      inicial.status === 2 &&
+      substatus !== SubstatusAnalise.COMUNIQUE_SE;
 
     return {
       inicial_id: inicial.id,
@@ -182,10 +199,13 @@ export class AnaliseService {
       decisoes: inicial.decisoes,
       comunique_ses: inicial.comunique_ses,
       reunioes: inicial.reunioes,
-      pode_registrar_pre_reuniao:
-        graproem &&
-        inicial.status === 2 &&
-        substatus !== SubstatusAnalise.COMUNIQUE_SE,
+      pode_registrar_pre_reuniao: podeRegistrarReuniao,
+      // Nova reunião na mesma instância: só depois de a atual estar completa.
+      pode_nova_reuniao:
+        podeRegistrarReuniao &&
+        this.reuniaoCompleta(reuniaoAtual) &&
+        (reuniaoAtual?.ordem ?? 0) < MAX_REUNIOES_INSTANCIA,
+      max_reunioes_instancia: MAX_REUNIOES_INSTANCIA,
       pode_decidir: podeDecidir,
       pode_comunique_se: podeDecidir,
       pode_registrar_resposta_comunique:
@@ -234,13 +254,32 @@ export class AnaliseService {
       );
     }
 
+    // Sem `nova_reuniao`, edita a reunião atual da instância (ou cria a 1ª).
+    // Com `nova_reuniao`, cria a próxima (2ª, 3ª, 4ª) da mesma instância.
+    const atual = this.reuniaoDaInstancia(inicial.reunioes, instancia);
+    let ordem = atual?.ordem ?? 1;
+    if (dto.nova_reuniao) {
+      if (!atual || !this.reuniaoCompleta(atual)) {
+        throw new BadRequestException(
+          'Preencha data e número da reunião atual antes de registrar uma nova.',
+        );
+      }
+      if (atual.ordem >= MAX_REUNIOES_INSTANCIA) {
+        throw new BadRequestException(
+          `Limite de ${MAX_REUNIOES_INSTANCIA} reuniões por instância atingido.`,
+        );
+      }
+      ordem = atual.ordem + 1;
+    }
+
     const reuniao = await this.prisma.reuniao_Processo.upsert({
       where: {
-        inicial_id_instancia: { inicial_id: inicialId, instancia },
+        inicial_id_instancia_ordem: { inicial_id: inicialId, instancia, ordem },
       },
       create: {
         inicial_id: inicialId,
         instancia,
+        ordem,
         data_reuniao: dataReuniao,
         data_processo: dataProcesso,
         numero_reuniao: numeroReuniao,
@@ -285,7 +324,7 @@ export class AnaliseService {
 
     if (inicial.tipo_processo === 2) {
       const reuniao =
-        inicial.reunioes.find((r) => r.instancia === instancia) ?? null;
+        this.reuniaoDaInstancia(inicial.reunioes, instancia);
       if (!this.reuniaoCompleta(reuniao)) {
         throw new BadRequestException(
           'Preencha os dados da pré-reunião GRAPROEM antes do comunique-se.',
@@ -420,7 +459,7 @@ export class AnaliseService {
 
     if (inicial.tipo_processo === 2) {
       const reuniao =
-        inicial.reunioes.find((r) => r.instancia === instancia) ?? null;
+        this.reuniaoDaInstancia(inicial.reunioes, instancia);
       if (!this.reuniaoCompleta(reuniao)) {
         throw new BadRequestException(
           'Preencha data e número da pré-reunião GRAPROEM.',

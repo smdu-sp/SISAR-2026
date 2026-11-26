@@ -50,7 +50,7 @@ export class ReunioesService {
   async buscarPorInicial(inicialId: number): Promise<Reuniao_Processo[]> {
     const reunioes = await this.prisma.reuniao_Processo.findMany({
       where: { inicial_id: inicialId },
-      orderBy: { instancia: 'asc' },
+      orderBy: [{ instancia: 'asc' }, { ordem: 'asc' }],
       include: { inicial: true },
     });
     return reunioes;

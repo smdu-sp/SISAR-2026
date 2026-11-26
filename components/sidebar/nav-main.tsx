@@ -38,6 +38,8 @@ import {
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
 import { buscarMeusRecursos } from "@/lib/recursos";
+import { FASES_PROCESSO } from "@/lib/fases-processo";
+import { contarFases } from "@/services/processos/query-functions/contar-fases";
 import { auth } from "@/lib/auth/auth";
 import { ForwardRefExoticComponent, RefAttributes } from "react";
 import Link from "../link";
@@ -57,6 +59,9 @@ export async function NavMain() {
   interface ISubMenu {
     titulo: string;
     url: string;
+    /** 2 = etapa dentro da fase anterior (recuada). */
+    nivel?: 1 | 2;
+    total?: number;
   }
 
   const menuUsuario: IMenu[] = [
@@ -180,111 +185,92 @@ export async function NavMain() {
 
   // Cada item só aparece se o perfil do usuário tiver o recurso (tela de permissões).
   const session = await auth();
-  const recursos = (await buscarMeusRecursos(session?.access_token)) ?? [];
+  const [recursosResp, contagem] = await Promise.all([
+    buscarMeusRecursos(session?.access_token),
+    contarFases(session?.access_token),
+  ]);
+  const recursos = recursosResp ?? [];
+
+  // Fases/etapas processuais com a lista completa de processos de cada uma.
+  // Etapas (nível 2) sem processos ficam ocultas para não poluir o menu.
+  const itemProcessos = menuUsuario.find((i) => i.url === "/processos");
+  if (itemProcessos) {
+    itemProcessos.subItens = [
+      { titulo: "Todos os processos", url: "/processos?status=-1", nivel: 1 },
+      ...FASES_PROCESSO.filter(
+        (f) => f.nivel === 1 || !contagem || (contagem[f.chave] ?? 0) > 0,
+      ).map((f) => ({
+        titulo: f.titulo,
+        url: `/processos?fase=${f.chave}`,
+        nivel: f.nivel,
+        total: contagem?.[f.chave],
+      })),
+    ];
+  }
+
   const itensUsuario = menuUsuario.filter((i) => recursos.includes(i.recurso));
   const itensAdmin = menuAdmin.filter((i) => recursos.includes(i.recurso));
+
+  function renderItem(item: IMenu) {
+    if (!item.subItens) {
+      return (
+        <SidebarMenuItem key={item.titulo} className="z-50">
+          <Link href={item.url || "#"}>
+            {item.icone && <item.icone />}
+            <span>{item.titulo}</span>
+          </Link>
+        </SidebarMenuItem>
+      );
+    }
+    return (
+      <Collapsible key={item.titulo} asChild className="group/collapsible">
+        <SidebarMenuItem>
+          <CollapsibleTrigger asChild>
+            <SidebarMenuButton tooltip={item.titulo}>
+              {item.icone && <item.icone />}
+              <span>{item.titulo}</span>
+              <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+            </SidebarMenuButton>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <SidebarMenuSub>
+              {item.subItens.map((subItem) => (
+                <SidebarMenuSubItem key={subItem.url}>
+                  <Link
+                    href={subItem.url}
+                    className={subItem.nivel === 2 ? "pl-5 text-xs" : ""}
+                  >
+                    <span className="truncate">{subItem.titulo}</span>
+                    {subItem.total != null && (
+                      <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                        {subItem.total}
+                      </span>
+                    )}
+                  </Link>
+                </SidebarMenuSubItem>
+              ))}
+            </SidebarMenuSub>
+          </CollapsibleContent>
+        </SidebarMenuItem>
+      </Collapsible>
+    );
+  }
 
   return (
     <SidebarContent>
       <SidebarGroup className="space-y-2">
-        {menuUsuario && (
+        {itensUsuario.length > 0 && (
           <>
             <SidebarGroupLabel>Geral</SidebarGroupLabel>
-            <SidebarMenu>
-              {itensUsuario.map((item: IMenu) =>
-                item.subItens ? (
-                  <Collapsible
-                    key={item.titulo}
-                    asChild
-                    className="group/collapsible"
-                  >
-                    <SidebarMenuItem>
-                      <CollapsibleTrigger asChild>
-                        <SidebarMenuButton tooltip={item.titulo}>
-                          {item.icone && <item.icone />}
-                          <span>{item.titulo}</span>
-                          {item.subItens && (
-                            <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                          )}
-                        </SidebarMenuButton>
-                      </CollapsibleTrigger>
-                      {item.subItens && (
-                        <CollapsibleContent>
-                          <SidebarMenuSub>
-                            {item.subItens?.map((subItem) => (
-                              <SidebarMenuSubItem key={subItem.titulo}>
-                                <Link href={item.url || "#"}>
-                                  {item.icone && <item.icone />}
-                                  <span>{item.titulo}</span>
-                                </Link>
-                              </SidebarMenuSubItem>
-                            ))}
-                          </SidebarMenuSub>
-                        </CollapsibleContent>
-                      )}
-                    </SidebarMenuItem>
-                  </Collapsible>
-                ) : (
-                  <SidebarMenuItem key={item.titulo} className="z-50">
-                    <Link href={item.url || "#"}>
-                      {item.icone && <item.icone />}
-                      <span>{item.titulo}</span>
-                    </Link>
-                  </SidebarMenuItem>
-                ),
-              )}
-            </SidebarMenu>
+            <SidebarMenu>{itensUsuario.map(renderItem)}</SidebarMenu>
           </>
         )}
         {itensAdmin.length > 0 && (
-            <>
-              <SidebarGroupLabel>Administração</SidebarGroupLabel>
-              <SidebarMenu>
-                {itensAdmin.map((item) =>
-                  item.subItens ? (
-                    <Collapsible
-                      key={item.titulo}
-                      asChild
-                      className="group/collapsible"
-                    >
-                      <SidebarMenuItem>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton tooltip={item.titulo}>
-                            {item.icone && <item.icone />}
-                            <span>{item.titulo}</span>
-                            {item.subItens && (
-                              <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                            )}
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        {item.subItens && (
-                          <CollapsibleContent>
-                            <SidebarMenuSub>
-                              {item.subItens?.map((subItem) => (
-                                <SidebarMenuSubItem key={subItem.titulo}>
-                                  <Link href={item.url || "#"}>
-                                    {item.icone && <item.icone />}
-                                    <span>{item.titulo}</span>
-                                  </Link>
-                                </SidebarMenuSubItem>
-                              ))}
-                            </SidebarMenuSub>
-                          </CollapsibleContent>
-                        )}
-                      </SidebarMenuItem>
-                    </Collapsible>
-                  ) : (
-                    <SidebarMenuItem key={item.titulo} className="z-50">
-                      <Link href={item.url || "#"}>
-                        {item.icone && <item.icone />}
-                        <span>{item.titulo}</span>
-                      </Link>
-                    </SidebarMenuItem>
-                  ),
-                )}
-              </SidebarMenu>
-            </>
-          )}
+          <>
+            <SidebarGroupLabel>Administração</SidebarGroupLabel>
+            <SidebarMenu>{itensAdmin.map(renderItem)}</SidebarMenu>
+          </>
+        )}
       </SidebarGroup>
     </SidebarContent>
   );

@@ -740,7 +740,7 @@ export class RelatorioExportacaoService {
 
   private valorParaCelula(valor: unknown): string | number | boolean | null {
     if (valor === undefined || valor === null) return null;
-    if (valor instanceof Date) return valor.toLocaleDateString('pt-BR');
+    if (valor instanceof Date) return valor.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
     if (typeof valor === 'string' || typeof valor === 'number' || typeof valor === 'boolean') return valor;
     return JSON.stringify(valor);
   }
