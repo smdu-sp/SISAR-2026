@@ -27,7 +27,7 @@ function fmtBr(d: Date | string | null | undefined): string | undefined {
 	try {
 		const date = new Date(d);
 		if (isNaN(date.getTime())) return undefined;
-		return date.toLocaleDateString('pt-BR');
+		return date.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 	} catch {
 		return undefined;
 	}

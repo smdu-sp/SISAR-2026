@@ -17,7 +17,7 @@ function formatarData(valor?: string | Date | null) {
 	if (!valor) return '-';
 	const data = new Date(valor);
 	if (Number.isNaN(data.getTime())) return '-';
-	return data.toLocaleDateString('pt-BR');
+	return data.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 }
 
 export function colunaIdentificadorProcesso(): ColumnDef<IProcesso> {

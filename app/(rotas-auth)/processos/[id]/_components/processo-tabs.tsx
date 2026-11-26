@@ -92,7 +92,7 @@ function heroDataLimite(processo: IProcesso): string | null {
 			? processo.data_limiteMulti ?? processo.data_limiteSmul
 			: processo.data_limiteSmul;
 		if (!raw) return null;
-		return new Date(raw).toLocaleDateString('pt-BR');
+		return new Date(raw).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 	}
 	if (status === 0) {
 		const envio = dataEnvioAdmissibilidade(processo.admissibilidade, processo);
@@ -103,7 +103,7 @@ function heroDataLimite(processo: IProcesso): string | null {
 			: (processo.alvara_tipo?.prazo_admissibilidade_smul ?? 15);
 		const lim = new Date(envio);
 		lim.setDate(lim.getDate() + prazo);
-		return lim.toLocaleDateString('pt-BR');
+		return lim.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 	}
 	return null;
 }
@@ -399,7 +399,7 @@ export default function ProcessoTabs({
 							)}
 							<SidebarRow
 								label='Protocolo'
-								value={new Date(processo.data_protocolo).toLocaleDateString('pt-BR')}
+								value={new Date(processo.data_protocolo).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
 							/>
 						</CardContent>
 					</Card>

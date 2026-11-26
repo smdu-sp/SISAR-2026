@@ -39,7 +39,7 @@ export const prazoAnaliseAdmissibilidadeArColumn: ColumnDef<IAdmissibilidadesAna
         header: () => <p className='text-left'>Data do Protocolo</p>,
         cell: ({ row }) => (
             <p className='flex text-left'>
-                {new Date(row.original.data_protocolo).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                {new Date(row.original.data_protocolo).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })}
             </p>
         ),
     },
@@ -48,7 +48,7 @@ export const prazoAnaliseAdmissibilidadeArColumn: ColumnDef<IAdmissibilidadesAna
         header: () => <p className='text-left'>Data da Publicação</p>,
         cell: ({ row }) => (
             <p className='flex text-left'>
-                {new Date(row.original.envio_admissibilidade).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                {new Date(row.original.envio_admissibilidade).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })}
             </p>
         ),
     },

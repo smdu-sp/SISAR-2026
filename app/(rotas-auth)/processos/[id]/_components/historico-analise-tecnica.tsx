@@ -34,7 +34,7 @@ function formatarDataBr(valor?: string | Date | null) {
 	if (!valor) return '—';
 	const d = new Date(valor);
 	if (Number.isNaN(d.getTime())) return '—';
-	return d.toLocaleDateString('pt-BR');
+	return d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 }
 
 function instanciasDoContexto(ctx: IContextoAnalise): number[] {

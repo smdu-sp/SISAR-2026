@@ -45,7 +45,7 @@ function formatarDataBr(valor?: string | Date | null) {
 	if (!valor) return '—';
 	const d = new Date(valor);
 	if (Number.isNaN(d.getTime())) return '—';
-	return d.toLocaleDateString('pt-BR');
+	return d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 }
 
 export default function AbaAnalise({ processo }: { processo: IProcesso }) {
@@ -561,9 +561,9 @@ export default function AbaAnalise({ processo }: { processo: IProcesso }) {
 							{ctx.comunique_ses.map((c) => (
 								<li key={c.id} className='border rounded-md p-2'>
 									Instância {c.etapa} — publicado em{' '}
-									{new Date(c.data).toLocaleDateString('pt-BR')}
+									{new Date(c.data).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
 									{c.data_resposta
-										? ` — resposta em ${new Date(c.data_resposta).toLocaleDateString('pt-BR')}`
+										? ` — resposta em ${new Date(c.data_resposta).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`
 										: ' — aguardando resposta'}
 								</li>
 							))}
